@@ -40,3 +40,42 @@ print("missing payment_mode:", subs["payment_mode"].isna().sum(), "[114]")
 print("churned:", subs["churned"].sum(), f"({subs['churned'].mean()*100:.2f}%)", "[514, 21.42%]")
 
 subs.to_csv("data/clean/subscribers.csv", index=False)
+
+# ======================= RECHARGES =======================
+rech = pd.read_csv("data/raw/recharges.csv")
+rlog = []
+
+# Rule 1: exact duplicates
+before = len(rech)
+rech = rech.drop_duplicates().reset_index(drop=True)
+rlog.append(f"duplicate rows removed: {before - len(rech)}")
+
+# Rule 2: orphan rows (subscriber does not exist)
+before = len(rech)
+rech = rech[rech["subscriber_id"].isin(subs["subscriber_id"])].reset_index(drop=True)
+rlog.append(f"orphan rows removed: {before - len(rech)}")
+
+# Rule 3: status to lower case
+new_status = rech["status"].str.strip().str.lower()
+rlog.append(f"status values changed: {(new_status != rech['status']).sum()}")
+rech["status"] = new_status
+
+# Rule 4: amount_inr to numbers, rebuild text ones from monthly_recharge_inr
+num = pd.to_numeric(rech["amount_inr"], errors="coerce")
+bad = num.isna()
+monthly = rech["subscriber_id"].map(subs.set_index("subscriber_id")["monthly_recharge_inr"])
+num[bad] = monthly[bad]
+rlog.append(f"amounts rebuilt: {bad.sum()}")
+rech["amount_inr"] = num
+
+# Rule 5: dates
+rech["recharge_date"] = pd.to_datetime(rech["recharge_date"])
+
+print("\n".join(rlog))
+print("\nrows:", len(rech), "[12985]")
+print(rech["status"].value_counts().to_string(), "\n[success 11442, failed 1422, pending 121]")
+print("total successful amount:", rech.loc[rech["status"] == "success", "amount_inr"].sum(), "[6457573]")
+
+rech.to_csv("data/clean/recharges.csv", index=False)
+pd.read_csv("data/raw/plans.csv").to_csv("data/clean/plans.csv", index=False)
+print("saved data/clean/subscribers.csv, recharges.csv, plans.csv")
