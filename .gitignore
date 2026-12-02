@@ -3,3 +3,4 @@
 __pycache__/
 outputs/tuned_models.joblib
 outputs/chosen.joblib
+outputs/ridge_spend.joblib
